@@ -1,0 +1,41 @@
+# Open this in VS Code with the "REST Client" extension (by Huachao Mao), then click "Send Request".
+# Run `npm run dev` first. The login is remembered, so run a login before the requests below it.
+
+@api = http://localhost:4000/api
+
+### 1. Log in as Priya (a customer)
+POST {{api}}/login
+Content-Type: application/json
+
+{ "email": "priya@example.com", "password": "demo1234" }
+
+### 2. My orders
+GET {{api}}/orders
+
+### 3. One order
+GET {{api}}/orders/A1001
+
+### 4. Rahul's order: should say "not found"
+GET {{api}}/orders/A1004
+
+### 5. Ask for Rs 500 back (send it twice: the second one is refused)
+POST {{api}}/orders/A1001/refunds
+Content-Type: application/json
+
+{ "amountPaise": 50000, "reason": "Socks are the wrong size" }
+
+### 6. Log in as staff
+POST {{api}}/login
+Content-Type: application/json
+
+{ "email": "staff@example.com", "password": "demo1234" }
+
+### 7. Refunds waiting for a decision
+# @name pending
+GET {{api}}/staff/refunds
+
+### 8. Approve the first one (send request 7 before this)
+POST {{api}}/staff/refunds/{{pending.response.body.refunds[0].id}}/approve
+Content-Type: application/json
+
+{ "note": "Wrong size sent" }
