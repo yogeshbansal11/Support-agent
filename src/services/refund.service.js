@@ -1,36 +1,60 @@
 import { Order } from '../models/order.model.js';
 import { AppError } from '../utils/app-error.js';
-import { formatRefund } from '../utils/format.js';
+import { formatRefund, rupees } from '../utils/format.js';
 import { getOrder } from './order.service.js';
 
 /** Customers can ask for a refund up to this many days after delivery. */
 const RETURN_WINDOW_DAYS = 7;
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 
+const alreadyPending = () =>
+  new AppError(409, 'refund_already_pending', 'This order already has a refund waiting for approval');
+
+/** How much of an order can still be refunded, in paise. */
+export const refundablePaise = (order) => order.totalPaise - order.refundedPaise;
+
+/** The last moment a refund can be asked for on a delivered order. */
+export const refundDeadline = (order) => new Date(order.deliveredAt.getTime() + RETURN_WINDOW_DAYS * ONE_DAY_MS);
+
+/**
+ * The refund rules for one order, in one place. Returns null if the customer can ask for a refund,
+ * or the error that explains why not. requestRefund() uses it, and the AI uses it to tell
+ * customers what is possible before they ask.
+ */
+export function whyNotRefundable(order) {
+  if (order.status !== 'delivered') {
+    return new AppError(422, 'not_delivered', `This order is ${order.status}. Only delivered orders can be refunded`);
+  }
+  // Without a delivery date we can't check the 7 days, so we say no rather than guess.
+  // (Date.now() - undefined is NaN, and NaN > anything is false: the order would always pass.)
+  if (!order.deliveredAt) {
+    return new AppError(422, 'delivery_date_unknown', 'We do not know when this order was delivered. Please contact support');
+  }
+  if (Date.now() > refundDeadline(order)) {
+    return new AppError(422, 'return_window_closed', `Refunds are only possible within ${RETURN_WINDOW_DAYS} days of delivery`);
+  }
+  if (order.refunds.some((refund) => refund.status === 'pending')) return alreadyPending();
+  if (refundablePaise(order) <= 0) {
+    return new AppError(422, 'already_refunded', 'This order has already been fully refunded');
+  }
+  return null;
+}
+
 /**
  * Creates a refund REQUEST. No refund is given until a staff member approves it.
- * Customers use this now. Later the AI will call this same function, so it follows the same rules.
+ * Customers use this, and the AI calls this same function, so it follows the same rules.
  */
 export async function requestRefund(customerId, orderNumber, { amountPaise, reason }) {
   const order = await getOrder(customerId, orderNumber);
 
   // Step 1: check the rules, so we can tell the customer exactly what is wrong.
-  if (order.status !== 'delivered') {
-    throw new AppError(422, 'not_delivered', `This order is ${order.status}. Only delivered orders can be refunded`);
-  }
-  if (Date.now() - order.deliveredAt > RETURN_WINDOW_DAYS * ONE_DAY_MS) {
-    throw new AppError(422, 'return_window_closed', `Refunds are only possible within ${RETURN_WINDOW_DAYS} days of delivery`);
-  }
-  const alreadyPending = new AppError(409, 'refund_already_pending', 'This order already has a refund waiting for approval');
-  if (order.refunds.some((refund) => refund.status === 'pending')) throw alreadyPending;
+  const problem = whyNotRefundable(order);
+  if (problem) throw problem;
 
-  const refundable = order.totalPaise - order.refundedPaise;
-  if (refundable === 0) {
-    throw new AppError(422, 'already_refunded', 'This order has already been fully refunded');
-  }
+  const refundable = refundablePaise(order);
   const amount = amountPaise ?? refundable; // no amount given = everything that is left
   if (amount > refundable) {
-    throw new AppError(422, 'amount_too_high', `At most Rs ${refundable / 100} can be refunded on this order`);
+    throw new AppError(422, 'amount_too_high', `At most ${rupees(refundable)} can be refunded on this order`);
   }
 
   // Step 2: save it, but ONLY IF the order has not changed since step 1.
@@ -46,7 +70,12 @@ export async function requestRefund(customerId, orderNumber, { amountPaise, reas
     { $push: { refunds: { amountPaise: amount, reason } } },
     { returnDocument: 'after' },
   );
-  if (!updated) throw alreadyPending;
+  if (!updated) {
+    // Nothing matched. Look again to give the right reason: the customer (and later the AI) reads it.
+    const now = await Order.findById(order._id);
+    if (now?.refunds.some((refund) => refund.status === 'pending')) throw alreadyPending();
+    throw new AppError(409, 'order_changed', 'This order changed while we were saving your request. Please try again');
+  }
 
   const newRefund = updated.refunds[updated.refunds.length - 1];
   return formatRefund(newRefund, updated);
@@ -67,7 +96,13 @@ export async function listPendingRefunds() {
     .flatMap((order) =>
       order.refunds
         .filter((refund) => refund.status === 'pending')
-        .map((refund) => ({ ...formatRefund(refund, order), customerName: order.customer.name })),
+        // customer is null if that account was deleted. The refund still needs a decision.
+        .map((refund) => ({
+          ...formatRefund(refund, order),
+          customerName: order.customer?.name ?? null,
+          orderTotalPaise: order.totalPaise,
+          orderRefundedPaise: order.refundedPaise,
+        })),
     )
     .sort((a, b) => a.requestedAt - b.requestedAt);
 }

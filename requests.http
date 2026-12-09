@@ -39,3 +39,15 @@ POST {{api}}/staff/refunds/{{pending.response.body.refunds[0].id}}/approve
 Content-Type: application/json
 
 { "note": "Wrong size sent" }
+
+### 9. Log in as Priya again, then chat with the AI (needs GEMINI_API_KEY in .env; the answer streams, one JSON event per line)
+POST {{api}}/login
+Content-Type: application/json
+
+{ "email": "priya@example.com", "password": "demo1234" }
+
+### 10. Chat
+POST {{api}}/chat
+Content-Type: application/json
+
+{ "message": "Where is my order A1002?" }

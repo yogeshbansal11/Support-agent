@@ -13,6 +13,13 @@ export function requireLogin(req, res, next) {
   next();
 }
 
+/** Blocks everyone except customers. */
+export function requireCustomer(req, res, next) {
+  if (!req.user) throw new AppError(401, 'not_logged_in', 'Please log in first');
+  if (req.user.role !== 'customer') throw new AppError(403, 'customers_only', 'Only customers can do this');
+  next();
+}
+
 /** Blocks everyone except staff. */
 export function requireStaff(req, res, next) {
   if (!req.user) throw new AppError(401, 'not_logged_in', 'Please log in first');

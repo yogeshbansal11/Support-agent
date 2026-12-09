@@ -1,9 +1,11 @@
+import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import request from 'supertest';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app.js';
 import { connectDatabase } from '../src/config/db.js';
 import { Order } from '../src/models/order.model.js';
+import { User } from '../src/models/user.model.js';
 import { beforeEverySave, logIn, resetData, wait } from './helpers.js';
 
 const app = createApp();
@@ -25,6 +27,18 @@ describe('Login', () => {
     expect(wrongPassword.status).toBe(401);
     expect(unknownEmail.status).toBe(401);
     expect(unknownEmail.body).toEqual(wrongPassword.body);
+  });
+
+  it('checks a password even for an unknown email, so both answers take as long', async () => {
+    const compare = vi.spyOn(bcrypt, 'compare');
+    await request(app).post('/api/login').send({ email: 'nobody@example.com', password: 'nope' }).expect(401);
+    expect(compare).toHaveBeenCalledTimes(1);
+  });
+
+  it('finds an account whatever the case of its email', async () => {
+    const passwordHash = await bcrypt.hash('secret123', 4);
+    await User.create({ email: ' Asha@Example.COM ', name: 'Asha', role: 'customer', passwordHash });
+    await request(app).post('/api/login').send({ email: 'ASHA@example.com', password: 'secret123' }).expect(200);
   });
 
   it('never sends the password hash back', async () => {
@@ -132,6 +146,8 @@ describe('Asking for a refund', () => {
       Array.from({ length: 10 }, () => ask(priya, 'A1001', { amountPaise: 10000, reason: 'Wrong size' })),
     );
     expect(results.map((r) => r.status).sort()).toEqual([201, ...Array(9).fill(409)]);
+    const refused = results.filter((r) => r.status === 409);
+    expect(refused.map(errorCode)).toEqual(Array(9).fill('refund_already_pending'));
     const order = await Order.findOne({ orderNumber: 'A1001' });
     expect(order.refunds).toHaveLength(1);
   });
@@ -139,7 +155,14 @@ describe('Asking for a refund', () => {
   it('is refused if another refund was approved between the check and the save', async () => {
     const priya = await logIn(app, 'priya');
     beforeEverySave(() => Order.updateOne({ orderNumber: 'A1001' }, { refundedPaise: 149900 }));
-    await ask(priya, 'A1001').expect(409);
+    const res = await ask(priya, 'A1001').expect(409);
+    expect(errorCode(res)).toBe('order_changed'); // not "already pending": nothing is pending
+  });
+
+  it('refuses a delivered order with no delivery date, instead of skipping the 7-day check', async () => {
+    await Order.updateOne({ orderNumber: 'A1001' }, { $unset: { deliveredAt: 1 } });
+    const res = await ask(await logIn(app, 'priya'), 'A1001').expect(422);
+    expect(errorCode(res)).toBe('delivery_date_unknown');
   });
 
   it('never refunds more than the order cost in total', async () => {
@@ -200,6 +223,14 @@ describe('Approving a refund', () => {
     expect(order.refunds[0]).toMatchObject({ status: 'approved', decisionNote: 'OK' });
     expect(order.refunds[0].decidedBy.email).toBe('staff@example.com');
     expect((await staff.get('/api/staff/refunds')).body.refunds).toEqual([]);
+  });
+
+  it('still lists a refund whose customer account was deleted', async () => {
+    const { id } = await pendingRefund();
+    await User.deleteOne({ email: 'priya@example.com' });
+    const staff = await logIn(app, 'staff');
+    const list = await staff.get('/api/staff/refunds').expect(200);
+    expect(list.body.refunds).toMatchObject([{ id, customerName: null }]);
   });
 
   it('a rejected refund gives no money back', async () => {
