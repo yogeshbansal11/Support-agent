@@ -5,8 +5,4 @@ _to_delete/
 web/dist/
 
 # Eval output: keep results.jsonl, skip the bulky and generated files
-.claude/hillclimb/**/traces/
-.claude/hillclimb/**/report.html
-.claude/hillclimb/**/state.json
-.claude/hillclimb/**/trajectory/
-.claude/hillclimb/**/progress.txt
+.claude/
