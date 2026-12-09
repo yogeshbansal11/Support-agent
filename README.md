@@ -92,7 +92,7 @@ A request goes: **route → middleware → controller → service → model**.
 
 ## The AI
 
-- Model: `gemini-3.8-flash` at `medium` thinking level. Change them with `SUPPORT_AI_MODEL` (a Gemini 3 or later model, such as `gemini-4-hydrogen`) and `SUPPORT_AI_EFFORT` (`low`, `medium` or `high`).
+- Model: `gemini-3.8-flash` at `low` thinking level (answers soonest; `medium` or `high` think more first). Change them with `SUPPORT_AI_MODEL` (a Gemini 3 or later model, such as `gemini-4-hydrogen`) and `SUPPORT_AI_EFFORT` (`low`, `medium` or `high`).
 - **The free tier:** Google may use what is sent on the free tier (customer messages, names, order details) to improve its products. Use a paid key (billing turned on in Google AI Studio) before real customers use the chat. The free tier also has requests-per-minute and per-day limits; see them in Google AI Studio. When they are used up, the chat says it is busy.
 - Gemini's answers are saved exactly as they came, including their "thought signatures", which Gemini needs back unchanged in the next request.
 - If Gemini blocks a message for a safety reason, the customer gets a polite reply and the message isn't saved. If an answer stops early or a tool call comes back broken, nothing is run or saved, and the customer is asked to try again.

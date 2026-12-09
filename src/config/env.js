@@ -10,7 +10,7 @@ const { NODE_ENV, PORT, MONGODB_URI, JWT_SECRET, GEMINI_API_KEY, SUPPORT_AI_MODE
 const isProduction = NODE_ENV === 'production';
 
 const EFFORTS = ['low', 'medium', 'high'];
-const aiEffort = (SUPPORT_AI_EFFORT || 'medium').toLowerCase();
+const aiEffort = (SUPPORT_AI_EFFORT || 'low').toLowerCase();
 if (!EFFORTS.includes(aiEffort)) {
   console.error(`SUPPORT_AI_EFFORT must be one of: ${EFFORTS.join(', ')}.`);
   process.exit(1);
@@ -25,7 +25,7 @@ export const env = {
   // The AI: Google Gemini. Get a free key at https://aistudio.google.com/apikey
   geminiApiKey: GEMINI_API_KEY || null,
   aiModel: SUPPORT_AI_MODEL || 'gemini-3.8-flash',
-  // How much the model thinks before it answers: low | medium | high. More = more careful, but slower.
+  // How much the model thinks before it answers: low | medium | high. Low answers soonest.
   aiEffort,
   // Demo accounts (password demo1234) are created in an empty database. Online, anyone could use them,
   // so in production they are only created if you ask for them.

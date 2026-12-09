@@ -81,7 +81,7 @@ describe('Chat', () => {
 
   it('uses the defaults when nothing is set in .env', () => {
     if (process.env.SUPPORT_AI_MODEL || process.env.SUPPORT_AI_EFFORT) return; // set on this computer
-    expect(env).toMatchObject({ aiModel: 'gemini-3.8-flash', aiEffort: 'medium' });
+    expect(env).toMatchObject({ aiModel: 'gemini-3.8-flash', aiEffort: 'low' });
   });
 
   it("looks up the customer's own order, and sends Gemini's answer back unchanged", async () => {
