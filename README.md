@@ -1,5 +1,7 @@
 # Support Agent
 
+**Live demo:** [support-agent-d4lu.onrender.com](https://support-agent-d4lu.onrender.com). Log in as `priya@example.com` (customer) or `staff@example.com` (staff), password `demo1234`. Free hosting, so the first visit after a quiet spell takes ~1 minute to wake up.
+
 A customer support agent for an online store. Customers chat with it to ask questions, check an order or request a refund. **A human approves every refund.**
 
 **Status:**
@@ -9,7 +11,7 @@ A customer support agent for an online store. Customers chat with it to ask ques
 | 1 | Backend: login, orders, refunds | Done |
 | 2 | Chat screen (React), and AI answers from help pages | Done |
 | 3 | AI checks orders and asks for refunds, plus a staff approve screen | Done |
-| 4 | 50 test questions, then put it online | Questions and runner ready. Not run yet, not online yet |
+| 4 | 50 test questions, then put it online | Done: online, and 49 of 50 test questions passed (98%) |
 
 **Built with:** JavaScript, Node.js, Express, MongoDB (Mongoose), React (Vite), Google Gemini API, Vitest.
 
